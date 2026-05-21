@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat = "cjs"  
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  AGENT
+  CUSTOMER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id            String      @id @default(uuid())
+  name          String
+  email         String      @unique
+  password      String
+  phone         String?
+  avatar        String?
+  isActive      Boolean     @default(true)
+
+  role          UserRole
+  departmentId  String?
+
+  department    Department? @relation(fields: [departmentId], references: [id])
+
+  createdTickets Ticket[]   @relation("CreatedBy")
+  assignedTickets Ticket[]  @relation("AssignedTo")
+
+  replies       TicketReply[]
+  logs          ActivityLog[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Department {
+  id          String @id @default(uuid())
+  name        String @unique
+  description String?
+
+  users       User[]
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Ticket {
+  id            String          @id @default(uuid())
+
+  ticketNumber  String          @unique
+  title         String
+  description   String
+
+  status        TicketStatus    @default(OPEN)
+  priority      TicketPriority  @default(MEDIUM)
+
+  category      String?
+
+  createdById   String
+  assignedToId  String?
+  departmentId  String?
+
+  createdBy     User            @relation("CreatedBy", fields: [createdById], references: [id])
+  assignedTo    User?           @relation("AssignedTo", fields: [assignedToId], references: [id])
+
+  department    Department?     @relation(fields: [departmentId], references: [id])
+
+  replies       TicketReply[]
+  attachments   Attachment[]
+  logs          ActivityLog[]
+
+  closedAt      DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model TicketReply {
+  id          String @id @default(uuid())
+
+  message     String
+
+  ticketId    String
+  userId      String
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user        User   @relation(fields: [userId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Attachment {
+  id          String @id @default(uuid())
+
+  fileName    String
+  fileUrl     String
+  fileType    String
+  fileSize    Int?
+
+  ticketId    String
+
+  ticket      Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+}
+
+model ActivityLog {
+  id          String @id @default(uuid())
+
+  action      String
+
+  userId      String
+  ticketId    String?
+
+  user        User   @relation(fields: [userId], references: [id])
+  ticket      Ticket? @relation(fields: [ticketId], references: [id])
+
+  createdAt   DateTime @default(now())
+}
